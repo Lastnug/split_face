@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Плюют в лицо 💦</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+        #container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        #video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            background: black;
+        }
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+        #start-btn {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 3;
+            padding: 15px 30px;
+            font-size: 18px;
+            background: #ff3366;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            transition: 0.2s;
+        }
+        #start-btn:hover {
+            background: #ff1a4f;
+            transform: translateX(-50%) scale(1.05);
+        }
+        #start-btn:disabled {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        .message {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 3;
+            color: white;
+            background: rgba(0,0,0,0.6);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="canvas"></canvas>
+        <div class="message" id="status">Камера не активна</div>
+        <button id="start-btn">🔴 Включить камеру</button>
+    </div>
+
+    <script>
+        (function() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            const startBtn = document.getElementById('start-btn');
+            const statusDiv = document.getElementById('status');
+
+            let particles = [];
+            let animationFrame = null;
+            let videoActive = false;
+
+            // Настройки частиц (теперь смайликов)
+            const PARTICLE_COUNT = 25;
+            const PARTICLE_MIN_SIZE = 20;   // размер шрифта
+            const PARTICLE_MAX_SIZE = 40;
+            const PARTICLE_SPEED = 2.5;
+            const PARTICLE_OPACITY = 0.7;
+
+            const EMOJI = '💦'; // можно заменить на '💧' или '💨'
+
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            async function startCamera() {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    video.srcObject = stream;
+                    videoActive = true;
+                    statusDiv.textContent = '✅ Камера работает';
+                    startBtn.disabled = true;
+                    startBtn.textContent = '📷 Камера включена';
+                    
+                    video.onloadedmetadata = () => {
+                        video.play();
+                        startAnimation();
+                    };
+                } catch (err) {
+                    console.error(err);
+                    statusDiv.textContent = '❌ Не удалось включить камеру';
+                    alert('Не удалось получить доступ к камере. Разрешите доступ и попробуйте снова.');
+                }
+            }
+
+            function createParticle() {
+                const w = canvas.width;
+                const h = canvas.height;
+                if (w === 0 || h === 0) return null;
+
+                const side = Math.floor(Math.random() * 4);
+                let x, y;
+
+                switch (side) {
+                    case 0: x = Math.random() * w; y = 0; break;
+                    case 1: x = w; y = Math.random() * h; break;
+                    case 2: x = Math.random() * w; y = h; break;
+                    case 3: x = 0; y = Math.random() * h; break;
+                }
+
+                const centerX = w / 2;
+                const centerY = h / 2;
+                const dx = centerX - x;
+                const dy = centerY - y;
+                const dist = Math.hypot(dx, dy);
+                if (dist === 0) return null;
+
+                const vx = (dx / dist) * PARTICLE_SPEED;
+                const vy = (dy / dist) * PARTICLE_SPEED;
+
+                return {
+                    x, y,
+                    vx, vy,
+                    size: PARTICLE_MIN_SIZE + Math.random() * (PARTICLE_MAX_SIZE - PARTICLE_MIN_SIZE),
+                    opacity: PARTICLE_OPACITY * (0.5 + Math.random() * 0.5),
+                };
+            }
+
+            function initParticles() {
+                particles = [];
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    const p = createParticle();
+                    if (p) particles.push(p);
+                }
+            }
+
+            function updateParticles() {
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+
+                    const w = canvas.width;
+                    const h = canvas.height;
+                    const centerX = w / 2;
+                    const centerY = h / 2;
+                    const dx = p.x - centerX;
+                    const dy = p.y - centerY;
+                    const distToCenter = Math.hypot(dx, dy);
+
+                    if (distToCenter < 20 || p.x < -50 || p.x > w + 50 || p.y < -50 || p.y > h + 50) {
+                        const newP = createParticle();
+                        if (newP) particles[i] = newP;
+                        else particles.splice(i, 1);
+                    }
+                }
+
+                while (particles.length < PARTICLE_COUNT) {
+                    const p = createParticle();
+                    if (p) particles.push(p);
+                }
+            }
+
+            function drawParticles() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                particles.forEach(p => {
+                    ctx.globalAlpha = p.opacity;
+                    ctx.font = `${p.size}px Arial, sans-serif`;
+                    ctx.fillStyle = 'white';
+                    ctx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+                    ctx.shadowBlur = 15;
+                    ctx.fillText(EMOJI, p.x - p.size/2, p.y + p.size/2); // центрируем примерно
+                    ctx.shadowBlur = 0;
+                });
+                ctx.globalAlpha = 1.0;
+            }
+
+            function animate() {
+                if (!videoActive) return;
+                
+                updateParticles();
+                drawParticles();
+                
+                animationFrame = requestAnimationFrame(animate);
+            }
+
+            function startAnimation() {
+                if (animationFrame) cancelAnimationFrame(animationFrame);
+                initParticles();
+                animate();
+            }
+
+            startBtn.addEventListener('click', startCamera);
+
+            if (video.srcObject) {
+                videoActive = true;
+                startAnimation();
+                startBtn.disabled = true;
+                statusDiv.textContent = '✅ Камера работает';
+            }
+        })();
+    </script>
+</body>
+</html>
